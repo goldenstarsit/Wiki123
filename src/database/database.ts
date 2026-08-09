@@ -9,4 +9,6 @@ const databasePath = path.join(
 
 const database = new Database(databasePath);
 
+database.pragma("foreign_keys = ON");
+
 export default database;

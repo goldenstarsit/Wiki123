@@ -19,6 +19,19 @@ export function findReusableArticleByTitle(
     .get(title) as Article | undefined;
 }
 
+export function getLatestArticleId(): number {
+  const row = database
+    .prepare(`
+      SELECT id
+      FROM articles
+      ORDER BY id DESC
+      LIMIT 1
+    `)
+    .get() as { id: number } | undefined;
+
+  return row?.id ?? 0;
+}
+
 export function shouldSaveArticleTitle(
   title: string,
   currentArticleId: number,
@@ -68,6 +81,65 @@ export function createArticle(
     .run(title, wikipediaUrl);
 
   return Number(result.lastInsertRowid);
+}
+
+export interface CreateArticleWithLinksInput {
+  title: string;
+  printContent: string;
+  links: readonly ArticleLinkInput[];
+}
+
+export function createArticleWithLinks(
+  input: CreateArticleWithLinksInput,
+): number {
+  const transaction = database.transaction(
+    (
+      data: CreateArticleWithLinksInput,
+    ) => {
+      const wikipediaUrl =
+        getWikipediaArticleUrl(data.title);
+
+      const articleResult = database
+        .prepare(`
+          INSERT INTO articles (
+            title,
+            wikipedia_url,
+            print_content
+          )
+          VALUES (?, ?, ?)
+        `)
+        .run(
+          data.title,
+          wikipediaUrl,
+          data.printContent,
+        );
+
+      const articleId =
+        Number(articleResult.lastInsertRowid);
+
+      const insertLink =
+        database.prepare(`
+          INSERT INTO article_links (
+            article_id,
+            title,
+            position
+          )
+          VALUES (?, ?, ?)
+        `);
+
+      for (const link of data.links) {
+        insertLink.run(
+          articleId,
+          link.title,
+          link.position,
+        );
+      }
+
+      return articleId;
+    },
+  );
+
+  return transaction(input);
 }
 
 export function getArticleById(

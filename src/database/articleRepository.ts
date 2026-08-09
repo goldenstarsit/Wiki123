@@ -145,6 +145,88 @@ export function createArticleWithLinks(
   return transaction(input);
 }
 
+export function getNextArticle(
+  articleId: number,
+): Article | undefined {
+  return database
+    .prepare(`
+      SELECT
+        id,
+        title,
+        wikipedia_url,
+        created_at,
+        active,
+        print_content,
+        translated_content
+      FROM articles
+      WHERE id > ?
+      ORDER BY id ASC
+      LIMIT 1
+    `)
+    .get(articleId) as Article | undefined;
+}
+
+export function getPreviousArticle(
+  articleId: number,
+): Article | undefined {
+  return database
+    .prepare(`
+      SELECT
+        id,
+        title,
+        wikipedia_url,
+        created_at,
+        active,
+        print_content,
+        translated_content
+      FROM articles
+      WHERE id < ?
+      ORDER BY id DESC
+      LIMIT 1
+    `)
+    .get(articleId) as Article | undefined;
+}
+
+export function activateNextArticle(): Article | undefined {
+  const activeArticle =
+    getActiveArticle();
+
+  if (!activeArticle) {
+    return undefined;
+  }
+
+  const nextArticle =
+    getNextArticle(activeArticle.id);
+
+  if (!nextArticle) {
+    return undefined;
+  }
+
+  activateArticle(nextArticle.id);
+
+  return getArticleById(nextArticle.id);
+}
+
+export function activatePreviousArticle(): Article | undefined {
+  const activeArticle =
+    getActiveArticle();
+
+  if (!activeArticle) {
+    return undefined;
+  }
+
+  const previousArticle =
+    getPreviousArticle(activeArticle.id);
+
+  if (!previousArticle) {
+    return undefined;
+  }
+
+  activateArticle(previousArticle.id);
+
+  return getArticleById(previousArticle.id);
+}
+
 export function getActiveArticle(): Article | undefined {
   return database
     .prepare(`

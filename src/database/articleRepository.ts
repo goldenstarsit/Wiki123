@@ -214,6 +214,22 @@ export function addArticleLinks(
   insertMany(links);
 }
 
+export function getArticlePrintContent(
+  articleId: number,
+): string | undefined {
+  const row = database
+    .prepare(`
+      SELECT print_content
+      FROM articles
+      WHERE id = ?
+    `)
+    .get(articleId) as
+    | { print_content: string | null }
+    | undefined;
+
+  return row?.print_content ?? undefined;
+}
+
 export function getArticleLinks(
   articleId: number,
 ): readonly ArticleLink[] {

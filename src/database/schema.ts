@@ -36,4 +36,65 @@ database.exec(`
 
 console.log("Database schema initialized successfully");
 
+
+
+/*
+ * Active article migration.
+ *
+ * Exactly one article may be active.
+ * Only the active article is allowed to retain article content.
+ */
+try {
+  database.exec(`
+    ALTER TABLE articles
+    ADD COLUMN active INTEGER NOT NULL DEFAULT 0
+  `);
+} catch (error) {
+  const message =
+    error instanceof Error
+      ? error.message
+      : String(error);
+
+  if (!message.includes("duplicate column name: active")) {
+    throw error;
+  }
+}
+
+database.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS
+    idx_articles_single_active
+    ON articles(active)
+    WHERE active = 1;
+`);
+
+const latestArticle = database
+  .prepare(`
+    SELECT id
+    FROM articles
+    ORDER BY id DESC
+    LIMIT 1
+  `)
+  .get() as { id: number } | undefined;
+
+if (latestArticle) {
+  database.exec(`
+    UPDATE articles
+    SET
+      active = 0,
+      print_content = NULL,
+      translated_content = NULL
+    WHERE active = 1;
+  `);
+
+  database
+    .prepare(`
+      UPDATE articles
+      SET active = 1
+      WHERE id = ?
+    `)
+    .run(latestArticle.id);
+}
+
+console.log("Active article migration initialized");
+
 database.close();

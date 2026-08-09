@@ -53,6 +53,7 @@ export interface Article {
   title: string;
   wikipedia_url: string;
   created_at: string;
+  active: number;
   print_content: string | null;
   translated_content: string | null;
 }
@@ -74,9 +75,10 @@ export function createArticle(
     .prepare(`
       INSERT INTO articles (
         title,
-        wikipedia_url
+        wikipedia_url,
+        active
       )
-      VALUES (?, ?)
+      VALUES (?, ?, 0)
     `)
     .run(title, wikipediaUrl);
 
@@ -104,9 +106,10 @@ export function createArticleWithLinks(
           INSERT INTO articles (
             title,
             wikipedia_url,
+            active,
             print_content
           )
-          VALUES (?, ?, ?)
+          VALUES (?, ?, 0, ?)
         `)
         .run(
           data.title,
@@ -142,6 +145,60 @@ export function createArticleWithLinks(
   return transaction(input);
 }
 
+export function getActiveArticle(): Article | undefined {
+  return database
+    .prepare(`
+      SELECT
+        id,
+        title,
+        wikipedia_url,
+        created_at,
+        active,
+        print_content,
+        translated_content
+      FROM articles
+      WHERE active = 1
+      LIMIT 1
+    `)
+    .get() as Article | undefined;
+}
+
+export function activateArticle(
+  articleId: number,
+): void {
+  const transaction = database.transaction(
+    (id: number) => {
+      database
+        .prepare(`
+          UPDATE articles
+          SET
+            active = 0,
+            print_content = NULL,
+            translated_content = NULL
+          WHERE active = 1
+            AND id != ?
+        `)
+        .run(id);
+
+      const result = database
+        .prepare(`
+          UPDATE articles
+          SET active = 1
+          WHERE id = ?
+        `)
+        .run(id);
+
+      if (result.changes !== 1) {
+        throw new Error(
+          "Article not found: " + id,
+        );
+      }
+    },
+  );
+
+  transaction(articleId);
+}
+
 export function getArticleById(
   id: number,
 ): Article | undefined {
@@ -152,6 +209,7 @@ export function getArticleById(
         title,
         wikipedia_url,
         created_at,
+        active,
         print_content,
         translated_content
       FROM articles

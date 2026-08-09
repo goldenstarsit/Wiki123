@@ -2,6 +2,7 @@ import {
   createArticleWithLinks,
   getLatestArticleId,
   shouldSaveArticleTitle,
+  activateArticle,
 } from "../database/articleRepository";
 
 import {
@@ -29,14 +30,19 @@ export async function importWikipediaArticle(
     );
   }
 
-  return createArticleWithLinks({
-    title: article.title,
-    printContent: article.extract,
-    links: article.links.map(
+  const articleId =
+    createArticleWithLinks({
+      title: article.title,
+      printContent: article.extract,
+      links: article.links.map(
       (link, index) => ({
         title: link.title,
         position: index + 1,
       }),
     ),
   });
+
+  activateArticle(articleId);
+
+  return articleId;
 }

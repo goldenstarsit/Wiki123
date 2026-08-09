@@ -214,6 +214,22 @@ export function addArticleLinks(
   insertMany(links);
 }
 
+export function getArticleTranslatedContent(
+  articleId: number,
+): string | undefined {
+  const row = database
+    .prepare(`
+      SELECT translated_content
+      FROM articles
+      WHERE id = ?
+    `)
+    .get(articleId) as
+    | { translated_content: string | null }
+    | undefined;
+
+  return row?.translated_content ?? undefined;
+}
+
 export function getArticlePrintContent(
   articleId: number,
 ): string | undefined {
